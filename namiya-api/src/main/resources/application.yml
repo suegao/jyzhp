@@ -1,0 +1,89 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: namiya-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: non_null
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/{vendor}
+  servlet:
+    multipart:
+      max-file-size: 1KB
+      max-request-size: 1KB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  jwt:
+    issuer: namiya-api
+    secret: ${JWT_SECRET:namiya-store-local-dev-secret-change-me-please-2026}
+    access-token-ttl: PT15M
+  refresh-token:
+    ttl: P30D
+    cookie-name: namiya_refresh
+    cookie-secure: ${COOKIE_SECURE:false}
+    cookie-same-site: Lax
+  ai:
+    enabled: ${AI_ENABLED:true}
+    mode: ${AI_MODE:stub}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gpt-4o-mini}
+    delay: PT6H
+    jitter: PT1H
+    deadline: PT7H
+    poll-interval-ms: 30000
+    lock-duration: PT2M
+    request-timeout: PT20S
+    max-attempts: 3
+    max-output-chars: 800
+  crisis:
+    keywords:
+      - 轻生
+      - 不想活
+      - 自杀
+      - 割腕
+      - 跳楼
+      - 结束生命
+      - 活不下去
+      - 想死
+    resources:
+      - label: 全国心理援助热线
+        number: "12356"
+      - label: 希望24热线
+        number: "400-161-9995"
+  rate-limit:
+    enabled: true
+    login-per-minute: 30
+    register-per-minute: 20
+    letter-per-day: 50
+    reply-per-day: 200
+    draw-per-hour: 300
+  cors:
+    allowed-origins: []

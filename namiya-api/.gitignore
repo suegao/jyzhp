@@ -1,0 +1,9 @@
+target/
+data/
+*.log
+.env
+.env.local
+.idea/
+.openidea/
+*.iml
+.DS_Store

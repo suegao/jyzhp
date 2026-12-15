@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>浪矢解忧杂货铺 · 昭和小镇</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@300;400;500;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#0d1420',
+            inkSoft: '#182334',
+            amberLamp: '#f2b968',
+            amberGlow: '#ffd79a',
+            washi: '#f4ede0',
+            pine: '#233731',
+            tile: '#2c3849',
+            vermilion: '#b83b2a',
+            wood: '#3a2a20',
+            woodDeep: '#211711',
+          },
+          fontFamily: {
+            serif: ['"Noto Serif SC"', 'Georgia', 'serif'],
+            calligraphy: ['"Ma Shan Zheng"', '"ZCOOL XiaoWei"', 'serif'],
+            display: ['"ZCOOL XiaoWei"', '"Noto Serif SC"', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ==================== 昼夜胶片色调变量 ==================== */
+    :root {
+      --bg-sky: radial-gradient(ellipse at 50% 20%, #1b2940 0%, #111b2c 55%, #0b111c 100%);
+      --hud-glass: rgba(14, 21, 34, 0.56);
+      --hud-border: rgba(242, 185, 104, 0.22);
+      --hud-text: #f4ede0;
+      --lamp-op: 1;
+      --star-op: 0.85;
+      --sun-op: 0;
+      --moon-op: 1;
+      --water-base: #132236;
+      --water-shimmer: #f2b968;
+      --ground-base: #192433;
+      --road-base: #2a3442;
+      --road-edge: #3d4a5c;
+      --roof-dark: #253040;
+      --roof-light: #354357;
+      --foliage-pine: #1b2e29;
+      --foliage-sakura: #7a5465;
+      --vignette: radial-gradient(ellipse at center, transparent 48%, rgba(6, 10, 18, 0.72) 100%);
+    }
+
+    body.theme-dawn {
+      --bg-sky: linear-gradient(180deg, #c6d6de 0%, #e4dcd0 52%, #efe5d4 100%);
+      --hud-glass: rgba(244, 237, 224, 0.72);
+      --hud-border: rgba(58, 42, 32, 0.16);
+      --hud-text: #2a1f18;
+      --lamp-op: 0.18;
+      --star-op: 0;
+      --sun-op: 1;
+      --moon-op: 0;
+      --water-base: #9bb8c4;
+      --water-shimmer: #fff5df;
+      --ground-base: #d4cec0;
+      --road-base: #c3b9a8;
+      --road-edge: #a79c89;
+      --roof-dark: #4c5866;
+      --roof-light: #637080;
+      --foliage-pine: #4a6658;
+      --foliage-sakura: #dfb7be;
+      --vignette: radial-gradient(ellipse at center, transparent 58%, rgba(120, 98, 74, 0.24) 100%);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-sky);
+      color: var(--hud-text);
+      font-family: 'Noto Serif SC', Georgia, serif;
+      transition: background 1.4s ease, color 0.8s ease;
+      user-select: none;
+    }
+
+    input, textarea, .selectable { user-select: text; }
+
+    /* 竖排文字 */
+    .writing-v {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 0.18em;
+    }
+
+    /* 细滚动条 */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(184, 59, 42, 0.35); border-radius: 99px; }
+
+    /* ==================== 全局和纸颗粒噪点与胶片暗角 ==================== */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      opacity: 0.055;
+      mix-blend-mode: overlay;
+    }
+    .film-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      background: var(--vignette);
+      transition: background 1.4s ease;
+    }
+
+    /* ==================== 地图视口与画布 ==================== */
+    #mapViewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+    #mapViewport:active { cursor: grabbing; }
+
+    #mapWorld {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1400px;
+      height: 860px;
+      margin-left: -700px;
+      margin-top: -430px;
+      transform-origin: center center;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    #mapWorld.dragging { transition: none; }
+
+    /* SVG 昼夜平滑过渡 */
+    .t-lamp { opacity: var(--lamp-op); transition: opacity 1.4s ease; }
+    .t-star { opacity: var(--star-op); transition: opacity 1.4s ease; }
+    .t-sun  { opacity: var(--sun-op);  transition: opacity 1.4s ease; }
+    .t-moon { opacity: var(--moon-op); transition: opacity 1.4s ease; }
+    .t-fill { transition: fill 1.4s ease, stroke 1.4s ease; }
+
+    /* 屋檐灯笼微晃 */
+    @keyframes lanternSway {
+      0%, 100% { transform: rotate(-3.5deg); }
+      50% { transform: rotate(3.5deg); }
+    }
+    .sway-lantern {
+      transform-origin: top center;
+      animation: lanternSway 4.2s ease-in-out infinite;
+    }
+
+    /* 河面波光 */
+    @keyframes shimmer {
+      0%, 100% { opacity: 0.35; transform: translateX(0); }
+      50% { opacity: 0.85; transform: translateX(6px); }
+    }
+    .river-shimmer { animation: shimmer 3.6s ease-in-out infinite; }
+
+    /* 日式木牌地标标注 */
+    .wooden-tag {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      z-index: 18;
+      cursor: pointer;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .wooden-tag:hover {
+      transform: translate(-50%, -108%) scale(1.04);
+      z-index: 22;
+    }
+    .wooden-tag-inner {
+      background: linear-gradient(180deg, rgba(38, 28, 22, 0.92) 0%, rgba(25, 18, 14, 0.95) 100%);
+      border: 1px solid rgba(242, 185, 104, 0.45);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 215, 154, 0.18);
+      color: #f4ede0;
+      backdrop-filter: blur(6px);
+      transition: box-shadow 0.4s ease, border-color 0.4s ease;
+    }
+    .wooden-tag:hover .wooden-tag-inner {
+      border-color: rgba(255, 215, 154, 0.85);
+      box-shadow: 0 10px 30px rgba(242, 185, 104, 0.28), 0 0 18px rgba(242, 185, 104, 0.25);
+    }
+
+    @keyframes breathGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(242, 185, 104, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(242, 185, 104, 0); }
+    }
+    .lantern-dot {
+      animation: breathGlow 2.4s ease-in-out infinite;
+    }
+
+    /* 提灯流光引导器 */
+    #lanternGuide {
+      position: absolute;
+      z-index: 24;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: left 0.42s linear, top 0.42s linear;
+    }
+    .footprint-dot {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 215, 154, 0.7);
+      box-shadow: 0 0 10px rgba(242, 185, 104, 0.85);
+      pointer-events: none;
+      z-index: 16;
+      transform: translate(-50%, -50%);
+      animation: fadeFootprint 1.5s ease-out forwards;
+    }
+    @keyframes fadeFootprint {
+      0% { opacity: 0.85; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+    }
+
+    /* ==================== 极简 HUD 磨砂按钮 ==================== */
+    .glass-circle {
+      background: var(--hud-glass);
+      border: 1px solid var(--hud-border);
+      color: var(--hud-text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: all 0.25s ease;
+    }
+    .glass-circle:hover {
+      border-color: rgba(242, 185, 104, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .glass-dock {
+      background: var(--hud-glass);
+      border: 1px solid var(--hud-border);
+      color: var(--hud-text);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* ==================== 破晓电影过场 ==================== */
+    #dawnCurtain {
+      position: fixed;
+      inset: 0;
+      z-index: 85;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(180deg, #4b657a 0%, #d8b589 55%, #f6ebd6 100%);
+      transition: opacity 0.9s ease;
+    }
+    #dawnCurtain.active { opacity: 0.96; }
+
+    /* ==================== 场景抽屉/弹窗 ==================== */
+    .scene-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(10, 15, 24, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      overflow-y: auto;
+      padding: 68px 16px 40px;
+    }
+    .scene-modal.open {
+      display: flex;
+      animation: modalReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes modalReveal {
+      from { opacity: 0; transform: translateY(16px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ==================== 场景一：卷帘门与和纸 ==================== */
+    .shutter-steel {
+      background: repeating-linear-gradient(
+        180deg,
+        #36404d 0px,
+        #44505f 2px,
+        #2b333e 10px,
+        #20262f 13px,
+        #36404d 14px
+      );
+      box-shadow: inset 0 24px 40px rgba(0, 0, 0, 0.55), inset 0 -18px 30px rgba(0, 0, 0, 0.5);
+    }
+    .slot-bezel {
+      background: linear-gradient(180deg, #5d6a79 0%, #3a434f 52%, #242a32 100%);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .slot-opening {
+      background: #070a0f;
+      box-shadow: inset 0 6px 12px rgba(0, 0, 0, 0.95);
+      transition: box-shadow 0.4s ease;
+    }
+    .slot-opening.glow {
+      box-shadow: inset 0 0 18px rgba(255, 200, 110, 0.95), 0 0 26px rgba(242, 185, 104, 0.7);
+    }
+
+    /* 三种精致和纸 */
+    .paper-xuan {
+      background-color: #f4ede0;
+      border-color: #dcd0b8;
+      color: #2e231c;
+    }
+    .paper-xuan .paper-lines {
+      background-image: linear-gradient(transparent 33px, rgba(60, 44, 32, 0.11) 34px);
+      background-size: 100% 34px;
+      line-height: 34px;
+    }
+
+    .paper-kraft {
+      background-color: #dfd0b6;
+      border-color: #bca682;
+      color: #2c1f15;
+    }
+    .paper-kraft .paper-lines {
+      background-image: linear-gradient(transparent 33px, rgba(60, 38, 18, 0.14) 34px);
+      background-size: 100% 34px;
+      line-height: 34px;
+    }
+
+    .paper-blue {
+      background-color: #e7eff3;
+      border-color: #c2d3dc;
+      color: #213240;
+    }
+    .paper-blue .paper-lines {
+      background-image: linear-gradient(transparent 33px, rgba(40, 72, 100, 0.12) 34px);
+      background-size: 100% 34px;
+      line-height: 34px;
+    }
+
+    /* 投信飞行信封 */
+    #flyingEnvelope {
+      position: fixed;
+      z-index: 75;
+      pointer-events: none;
+    }
+    .flap-3d {
+      transform-origin: top center;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      backface-visibility: hidden;
+    }
+    .flap-3d.open { transform: rotateX(175deg); }
+    .flap-3d.closed { transform: rotateX(0deg); }
+
+    @keyframes slideInSlot {
+      0% { transform: translateY(34px) scale(0.95); opacity: 1; }
+      70% { transform: translateY(-4px) scale(0.92); opacity: 1; }
+      100% { transform: translateY(-28px) scale(0.88); opacity: 0; }
+    }
+    .anim-slot-in { animation: slideInSlot 0.72s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+    /* ==================== 场景二：3D 后门与火漆拆信 ==================== */
+    .door-stage { perspective: 1100px; }
+    .door-leaf {
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 1.15s cubic-bezier(0.25, 0.85, 0.3, 1);
+      background:
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0px, transparent 2px, transparent 32px),
+        linear-gradient(180deg, #3f2c20 0%, #2b1e15 65%, #1d140e 100%);
+    }
+    .door-leaf.open { transform: rotateY(-78deg); }
+    .door-warm-room {
+      background: radial-gradient(circle at 60% 45%, #ffe6ad 0%, #e8a752 38%, #4d321c 78%, #16100b 100%);
+      opacity: 0.2;
+      transition: opacity 1s ease;
+    }
+    .door-warm-room.lit { opacity: 1; }
+
+    .seal-stage { perspective: 900px; }
+    .seal-flap { transform-origin: top center; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+    .seal-flap.opened { transform: rotateX(175deg); }
+    .seal-sheet { transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease; }
+    .seal-sheet.pulled { transform: translateY(-74px); opacity: 1; }
+
+    @keyframes replyFloat {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(90px, -22px) scale(0.78) rotate(5deg); opacity: 0; }
+    }
+    .anim-reply-out { animation: replyFloat 0.6s ease-in forwards; }
+
+    /* ==================== 场景三：昭和牛奶箱与方形朱红印章 ==================== */
+    .milk-stage { perspective: 750px; }
+    .milk-lid {
+      transform-origin: top center;
+      transition: transform 0.65s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+    .milk-lid.open { transform: rotateX(116deg); }
+    @keyframes lidBreath {
+      0%, 100% { transform: rotateX(0deg); }
+      50% { transform: rotateX(8deg); }
+    }
+    .milk-lid.breath { animation: lidBreath 2.6s ease-in-out infinite; }
+
+    @keyframes riseLetter {
+      0% { transform: translateY(34px) scale(0.84); opacity: 0; }
+      100% { transform: translateY(-28px) scale(1); opacity: 1; }
+    }
+    .anim-milk-rise { animation: riseLetter 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* 方形朱砂印章重重盖下 */
+    @keyframes stampDrop {
+      0% { transform: scale(2.6) rotate(-18deg); opacity: 0; }
+      60% { transform: scale(0.9) rotate(-5deg); opacity: 1; }
+      82% { transform: scale(1.05) rotate(-7deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+    }
+    .anim-stamp-drop { animation: stampDrop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes cardShake {
+      0%, 100% { transform: translate(0, 0); }
+      30% { transform: translate(-2px, 2px); }
+      60% { transform: translate(2px, -1px); }
+    }
+    .anim-shake { animation: cardShake 0.25s ease-in-out; }
+  </style>
+</head>
+<body>
+
+  <!-- 全局和纸/胶片颗粒噪点 SVG -->
+  <svg class="film-grain" width="100%" height="100%">
+    <filter id="washiNoise">
+      <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#washiNoise)" />
+  </svg>
+
+  <!-- 柔和暗角 -->
+  <div class="film-vignette"></div>
+
+  <!-- Canvas 氛围层（深夜细雨与河面涟漪 / 破晓晨光微尘与花瓣） -->
+  <canvas id="atmosphereCanvas" class="fixed inset-0 z-20 pointer-events-none"></canvas>
+
+  <!-- 破晓电影转场幕布 -->
+  <div id="dawnCurtain" class="flex items-center justify-center">
+    <div id="dawnCaption" class="text-center text-woodDeep opacity-0 transition-opacity duration-700 px-6">
+      <div class="text-xs tracking-[0.45em] uppercase opacity-65 mb-2">NEXT MORNING · 08:00</div>
+      <div class="font-display text-3xl sm:text-4xl tracking-[0.22em]">次日清晨 · 雾散天明</div>
+      <div class="text-sm opacity-75 mt-3 tracking-wider">柔和的晨曦漫过石拱桥，牛奶箱里静静躺着一封回信……</div>
+    </div>
+  </div>
+
+  <!-- ==================== 极简克制的顶部悬浮 HUD ==================== -->
+  <header class="fixed top-4 inset-x-4 sm:inset-x-7 z-40 flex items-start justify-between pointer-events-none">
+    <!-- 左侧：朱红印章 + 雅致标题 -->
+    <div class="pointer-events-auto flex items-center gap-3">
+      <div class="w-9 h-9 rounded-sm bg-vermilion text-washi flex items-center justify-center font-calligraphy text-lg shadow-lg border border-washi/20 select-none">
+        浪
+      </div>
+      <div class="leading-tight">
+        <h1 class="font-display text-lg sm:text-xl tracking-[0.22em] drop-shadow-sm">浪矢解忧杂货铺</h1>
+        <div class="flex items-center gap-2 text-[11px] opacity-70 tracking-[0.18em] mt-0.5">
+          <span id="hudTimeText">昭和夜雨 · 23:40</span>
+          <span id="hudCodeWrap" class="hidden sm:inline-flex items-center gap-1 cursor-pointer hover:opacity-100 underline underline-offset-4" onclick="copyLatestCode()" title="点击复制取信暗号">
+            · 暗号 <span id="hudCodeVal">NM-8042</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：3 个精致磨砂玻璃圆形图标按钮 -->
+    <div class="pointer-events-auto flex items-center gap-2.5">
+      <button id="btnDayNight" onclick="toggleDayNight()" title="切换深夜 / 破晓" class="glass-circle w-10 h-10 rounded-full flex items-center justify-center shadow-lg">
+        <svg id="iconMoon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg id="iconSun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+      </button>
+
+      <button id="btnAudio" onclick="toggleAudio()" title="开启/关闭深夜雨声与音效" class="glass-circle relative w-10 h-10 rounded-full flex items-center justify-center shadow-lg">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+          <path d="M8 19v2M12 17v4M16 19v2" />
+        </svg>
+        <span id="audioIndicator" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amberGlow"></span>
+      </button>
+
+      <button onclick="resetMapView()" title="视角复位" class="glass-circle w-10 h-10 rounded-full flex items-center justify-center shadow-lg">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 精绘昭和小镇全景地图 ==================== -->
+  <div id="mapViewport">
+    <div id="mapWorld">
+      <svg viewBox="0 0 1400 860" class="w-full h-full">
+        <defs>
+          <!-- 暖琥珀煤油灯光晕 -->
+          <radialGradient id="amberHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffd79a" stop-opacity="0.72" />
+            <stop offset="40%" stop-color="#f2b968" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#f2b968" stop-opacity="0" />
+          </radialGradient>
+          <!-- 障子窗室内暖光 -->
+          <linearGradient id="shojiWarm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffe8b8" />
+            <stop offset="100%" stop-color="#e5a352" />
+          </linearGradient>
+          <!-- 破晓晨雾光束 -->
+          <radialGradient id="dawnSunGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff8e8" stop-opacity="0.95" />
+            <stop offset="35%" stop-color="#f5d29c" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#f5d29c" stop-opacity="0" />
+          </radialGradient>
+          <!-- 瓦片斜纹图案 -->
+          <pattern id="roofTilePattern" width="12" height="12" patternUnits="userSpaceOnUse">
+            <path d="M0,12 L12,12 M6,0 L6,12" stroke="rgba(10,16,26,0.32)" stroke-width="1" />
+          </pattern>
+        </defs>
+
+        <!-- 远景星点 / 弯月 / 破晓朝阳 -->
+        <g class="t-star" fill="#f4ede0">
+          <circle cx="160" cy="76" r="1.2" opacity="0.75" />
+          <circle cx="310" cy="54" r="1.5" opacity="0.65" />
+          <circle cx="520" cy="84" r="1.1" opacity="0.8" />
+          <circle cx="810" cy="62" r="1.4" opacity="0.7" />
+          <circle cx="1010" cy="86" r="1.6" opacity="0.85" />
+          <circle cx="1220" cy="58" r="1.2" opacity="0.7" />
+        </g>
+
+        <g class="t-moon" transform="translate(1120, 96)">
+          <circle cx="0" cy="0" r="34" fill="#f4ede0" opacity="0.09" />
+          <path d="M-5,-18 A18,18 0 1,0 16,12 A13.5,13.5 0 1,1 -5,-18 Z" fill="#f4ede0" opacity="0.9" />
+        </g>
+
+        <g class="t-sun" transform="translate(1100, 128)">
+          <circle cx="0" cy="0" r="130" fill="url(#dawnSunGrad)" />
+          <circle cx="0" cy="0" r="32" fill="#fff7e6" />
+        </g>
+
+        <!-- 远山层峦（水墨绘本层次） -->
+        <path d="M0,220 Q220,138 480,192 T960,168 T1400,205 L1400,860 L0,860 Z" fill="#182334" opacity="0.58" />
+        <path d="M0,250 Q310,188 640,224 T1140,198 T1400,238 L1400,860 L0,860 Z" fill="#1e2c3e" opacity="0.72" />
+
+        <!-- 小镇土地基底 -->
+        <rect x="0" y="246" width="1400" height="614" fill="var(--ground-base)" class="t-fill" />
+
+        <!-- 蜿蜒小河（画面右下方至左下方优雅穿过） -->
+        <path d="M-20,745 Q290,715 570,735 T1130,685 T1420,650 L1420,860 L-20,860 Z" fill="var(--water-base)" class="t-fill" />
+        <!-- 河岸石砌护堤 -->
+        <path d="M-20,745 Q290,715 570,735 T1130,685 T1420,650" fill="none" stroke="var(--road-edge)" stroke-width="7" class="t-fill" />
+        <!-- 河面暖黄灯影波光 -->
+        <g class="t-lamp river-shimmer" stroke="var(--water-shimmer)" stroke-linecap="round">
+          <line x1="590" y1="762" x2="645" y2="762" stroke-width="2.5" opacity="0.55" />
+          <line x1="605" y1="774" x2="635" y2="774" stroke-width="2" opacity="0.4" />
+          <line x1="895" y1="732" x2="950" y2="732" stroke-width="2.5" opacity="0.5" />
+          <line x1="910" y1="744" x2="938" y2="744" stroke-width="1.8" opacity="0.35" />
+          <line x1="350" y1="760" x2="395" y2="760" stroke-width="2" opacity="0.38" />
+        </g>
+
+        <!-- 弯曲石板主街与后巷 -->
+        <!-- 后巷石板路（绕过杂货店通往后门） -->
+        <path d="M450,555 L450,312 Q450,278 492,278 L925,278 Q965,278 965,318 L965,548" fill="none" stroke="var(--road-base)" stroke-width="46" stroke-linejoin="round" class="t-fill" />
+        <path d="M450,555 L450,312 Q450,278 492,278 L925,278 Q965,278 965,318 L965,548" fill="none" stroke="var(--road-edge)" stroke-width="1.5" stroke-dasharray="14 8" opacity="0.55" />
+
+        <!-- 主街石板坡道 -->
+        <path d="M-10,585 Q340,545 700,565 T1410,535" fill="none" stroke="var(--road-base)" stroke-width="96" class="t-fill" />
+        <path d="M-10,537 Q340,497 700,517 T1410,487" fill="none" stroke="var(--road-edge)" stroke-width="2.5" opacity="0.7" />
+        <path d="M-10,633 Q340,593 700,613 T1410,583" fill="none" stroke="var(--road-edge)" stroke-width="2.5" opacity="0.7" />
+
+        <!-- 通往丸光园回音壁的小径 -->
+        <path d="M295,555 L295,432" stroke="var(--road-base)" stroke-width="34" stroke-linecap="round" class="t-fill" />
+
+        <!-- 石拱桥（跨越小河） -->
+        <g transform="translate(865, 650)">
+          <path d="M0,38 Q48,-8 96,38 L108,82 Q48,46 -12,82 Z" fill="var(--road-base)" stroke="var(--road-edge)" stroke-width="2.5" class="t-fill" />
+          <path d="M6,34 Q48,-2 90,34" fill="none" stroke="var(--road-edge)" stroke-width="4" />
+          <circle cx="8" cy="34" r="4" fill="#c9bfa9" />
+          <circle cx="88" cy="34" r="4" fill="#c9bfa9" />
+        </g>
+
+        <!-- ==================== 周围町屋民居（带瓦垄与障子窗） ==================== -->
+        <!-- 左侧町屋 -->
+        <g transform="translate(56, 330)">
+          <rect x="14" y="64" width="136" height="98" fill="#2c231e" stroke="#473930" stroke-width="1.5" />
+          <polygon points="0,68 82,18 164,68" fill="var(--roof-dark)" stroke="var(--roof-light)" stroke-width="2" class="t-fill" />
+          <polygon points="0,68 82,18 164,68" fill="url(#roofTilePattern)" />
+          <!-- 格子障子窗 -->
+          <g transform="translate(38, 92)">
+            <rect width="34" height="36" fill="url(#shojiWarm)" class="t-lamp" opacity="0.88" />
+            <rect width="34" height="36" fill="none" stroke="#221914" stroke-width="2" />
+            <line x1="17" y1="0" x2="17" y2="36" stroke="#221914" stroke-width="1.2" />
+            <line x1="0" y1="18" x2="34" y2="18" stroke="#221914" stroke-width="1.2" />
+          </g>
+          <g transform="translate(94, 92)">
+            <rect width="34" height="36" fill="#1c2430" stroke="#221914" stroke-width="2" />
+            <line x1="17" y1="0" x2="17" y2="36" stroke="#2a3544" stroke-width="1.2" />
+          </g>
+        </g>
+
+        <!-- 右侧町屋 -->
+        <g transform="translate(1060, 316)">
+          <rect x="16" y="68" width="164" height="106" fill="#2b221c" stroke="#473930" stroke-width="1.5" />
+          <polygon points="0,72 98,18 196,72" fill="var(--roof-dark)" stroke="var(--roof-light)" stroke-width="2" class="t-fill" />
+          <polygon points="0,72 98,18 196,72" fill="url(#roofTilePattern)" />
+          <g transform="translate(46, 98)">
+            <rect width="36" height="38" fill="url(#shojiWarm)" class="t-lamp" opacity="0.82" />
+            <rect width="36" height="38" fill="none" stroke="#221914" stroke-width="2" />
+            <line x1="18" y1="0" x2="18" y2="38" stroke="#221914" stroke-width="1.2" />
+            <line x1="0" y1="19" x2="36" y2="19" stroke="#221914" stroke-width="1.2" />
+          </g>
+          <g transform="translate(110, 98)">
+            <rect width="36" height="38" fill="url(#shojiWarm)" class="t-lamp" opacity="0.65" />
+            <rect width="36" height="38" fill="none" stroke="#221914" stroke-width="2" />
+            <line x1="18" y1="0" x2="18" y2="38" stroke="#221914" stroke-width="1.2" />
+          </g>
+        </g>
+
+        <!-- ==================== 地标④：街角 · 丸光园回音壁 ==================== -->
+        <g transform="translate(245, 370)" class="cursor-pointer" onclick="guideTo('bulletin')">
+          <rect x="16" y="38" width="7" height="58" fill="#3e2c20" />
+          <rect x="78" y="38" width="7" height="58" fill="#3e2c20" />
+          <rect x="12" y="30" width="78" height="44" rx="2" fill="#4c3626" stroke="#78583e" stroke-width="2" />
+          <rect x="20" y="37" width="16" height="24" fill="#f4ede0" opacity="0.92" />
+          <rect x="42" y="38" width="16" height="22" fill="#e7eff3" opacity="0.9" />
+          <rect x="64" y="36" width="16" height="25" fill="#dfd0b6" opacity="0.92" />
+          <polygon points="2,32 51,12 100,32" fill="var(--roof-dark)" stroke="var(--roof-light)" stroke-width="1.8" class="t-fill" />
+        </g>
+
+        <!-- ==================== 视觉中心：浪矢杂货店 ==================== -->
+        <g transform="translate(520, 294)">
+          <!-- 建筑柔影 -->
+          <polygon points="10,236 350,236 376,262 -10,262" fill="#090e17" opacity="0.45" />
+
+          <!-- 后巷后门微露暖光 -->
+          <g class="cursor-pointer" onclick="guideTo('backdoor')">
+            <rect x="242" y="-12" width="48" height="36" rx="2" fill="#332218" stroke="#5e422e" stroke-width="1.8" />
+            <rect x="250" y="-4" width="32" height="18" fill="url(#shojiWarm)" class="t-lamp" opacity="0.9" />
+          </g>
+
+          <!-- 一楼主体木墙 -->
+          <rect x="22" y="102" width="318" height="136" fill="#3b2b20" stroke="#5a4332" stroke-width="2" />
+          <g stroke="#241912" stroke-width="1.2" opacity="0.55">
+            <line x1="58" y1="102" x2="58" y2="238" />
+            <line x1="94" y1="102" x2="94" y2="238" />
+            <line x1="266" y1="102" x2="266" y2="238" />
+            <line x1="302" y1="102" x2="302" y2="238" />
+          </g>
+
+          <!-- 二楼阁楼与格子障子窗 -->
+          <rect x="58" y="38" width="246" height="66" fill="#33241b" stroke="#523c2c" stroke-width="1.8" />
+          <g transform="translate(96, 52)">
+            <rect width="46" height="34" fill="url(#shojiWarm)" class="t-lamp" opacity="0.92" />
+            <rect width="46" height="34" fill="none" stroke="#221811" stroke-width="2" />
+            <line x1="23" y1="0" x2="23" y2="34" stroke="#221811" stroke-width="1.2" />
+            <line x1="0" y1="17" x2="46" y2="17" stroke="#221811" stroke-width="1.2" />
+          </g>
+          <g transform="translate(220, 52)">
+            <rect width="46" height="34" fill="url(#shojiWarm)" class="t-lamp" opacity="0.78" />
+            <rect width="46" height="34" fill="none" stroke="#221811" stroke-width="2" />
+            <line x1="23" y1="0" x2="23" y2="34" stroke="#221811" stroke-width="1.2" />
+            <line x1="0" y1="17" x2="46" y2="17" stroke="#221811" stroke-width="1.2" />
+          </g>
+
+          <!-- 瓦片主屋顶 -->
+          <polygon points="24,44 181,-8 338,44" fill="var(--roof-dark)" stroke="var(--roof-light)" stroke-width="2.2" class="t-fill" />
+          <polygon points="24,44 181,-8 338,44" fill="url(#roofTilePattern)" />
+
+          <!-- 一楼前挑檐 -->
+          <polygon points="2,110 360,110 344,90 18,90" fill="var(--roof-dark)" stroke="var(--roof-light)" stroke-width="1.8" class="t-fill" />
+
+          <!-- 手写复古横匾 -->
+          <rect x="116" y="78" width="130" height="26" rx="2" fill="#211711" stroke="#b8915c" stroke-width="1.6" />
+          <text x="181" y="96" text-anchor="middle" fill="#f4ede0" font-family="'ZCOOL XiaoWei', serif" font-size="14" letter-spacing="4">浪矢杂货店</text>
+
+          <!-- 地标①：金属卷帘门与投信口 -->
+          <g class="cursor-pointer" onclick="guideTo('shutter')">
+            <rect x="114" y="122" width="134" height="116" fill="#3a4552" stroke="#1e252e" stroke-width="2.5" />
+            <g stroke="#242c36" stroke-width="1.6">
+              <line x1="116" y1="136" x2="246" y2="136" />
+              <line x1="116" y1="150" x2="246" y2="150" />
+              <line x1="116" y1="164" x2="246" y2="164" />
+              <line x1="116" y1="178" x2="246" y2="178" />
+              <line x1="116" y1="192" x2="246" y2="192" />
+              <line x1="116" y1="206" x2="246" y2="206" />
+              <line x1="116" y1="220" x2="246" y2="220" />
+            </g>
+            <!-- 投信口 -->
+            <rect x="156" y="170" width="50" height="9" rx="1.5" fill="#090d14" stroke="#6d7c8e" stroke-width="1.4" />
+          </g>
+
+          <!-- 屋檐下微晃的暖黄灯笼 -->
+          <g transform="translate(88, 110)">
+            <circle cx="0" cy="18" r="56" fill="url(#amberHalo)" class="t-lamp" />
+            <g class="sway-lantern">
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#221711" stroke-width="1.5" />
+              <ellipse cx="0" cy="20" rx="8" ry="11" fill="#f2b968" stroke="#9e5a28" stroke-width="1.2" />
+              <rect x="-4" y="9" width="8" height="2.5" fill="#221711" />
+              <rect x="-4" y="30" width="8" height="2.5" fill="#221711" />
+            </g>
+          </g>
+
+          <!-- 地标③：路边 · 昭和蓝白牛奶箱 -->
+          <g transform="translate(-14, 178)" class="cursor-pointer" onclick="guideTo('milkbox')">
+            <rect x="0" y="6" width="28" height="32" rx="2" fill="#f0f4f7" stroke="#6f8da8" stroke-width="1.8" />
+            <rect x="-2" y="2" width="32" height="8" rx="1.5" fill="#2c5375" />
+            <rect x="8" y="16" width="12" height="12" rx="1.5" fill="#2c5375" opacity="0.22" />
+          </g>
+        </g>
+
+        <!-- ==================== 层叠松树、夜樱与木质电线杆 ==================== -->
+        <!-- 左侧夜樱树冠 -->
+        <g transform="translate(358, 415)">
+          <path d="M22,82 Q26,44 16,20 M22,48 Q42,34 52,24" stroke="#3c2b24" stroke-width="6.5" fill="none" stroke-linecap="round" />
+          <circle cx="16" cy="20" r="32" fill="var(--foliage-sakura)" opacity="0.88" class="t-fill" />
+          <circle cx="44" cy="26" r="24" fill="var(--foliage-sakura)" opacity="0.78" class="t-fill" />
+          <circle cx="-6" cy="30" r="22" fill="var(--foliage-sakura)" opacity="0.72" class="t-fill" />
+        </g>
+
+        <!-- 右侧层叠松树 -->
+        <g transform="translate(990, 398)">
+          <rect x="18" y="46" width="9" height="48" fill="#3a271c" />
+          <ellipse cx="22" cy="40" rx="38" ry="18" fill="var(--foliage-pine)" class="t-fill" />
+          <ellipse cx="22" cy="22" rx="28" ry="15" fill="var(--foliage-pine)" opacity="0.92" class="t-fill" />
+          <ellipse cx="22" cy="8" rx="18" ry="11" fill="var(--foliage-pine)" opacity="0.85" class="t-fill" />
+        </g>
+
+        <!-- 木质电线杆与悬垂电线 -->
+        <g>
+          <!-- 电线杆 1 -->
+          <line x1="468" y1="365" x2="468" y2="545" stroke="#2c211a" stroke-width="5.5" />
+          <line x1="452" y1="382" x2="484" y2="382" stroke="#2c211a" stroke-width="3" />
+          <path d="M468,408 Q484,400 494,412" stroke="#2c211a" stroke-width="2.5" fill="none" />
+          <circle cx="494" cy="416" r="78" fill="url(#amberHalo)" class="t-lamp" />
+          <circle cx="494" cy="415" r="4" fill="#ffe8b8" />
+
+          <!-- 电线杆 2 -->
+          <line x1="955" y1="360" x2="955" y2="540" stroke="#2c211a" stroke-width="5.5" />
+          <line x1="939" y1="378" x2="971" y2="378" stroke="#2c211a" stroke-width="3" />
+          <path d="M955,405 Q939,396 929,408" stroke="#2c211a" stroke-width="2.5" fill="none" />
+          <circle cx="929" cy="412" r="74" fill="url(#amberHalo)" class="t-lamp" />
+          <circle cx="929" cy="411" r="4" fill="#ffe8b8" />
+
+          <!-- 悬垂电线 -->
+          <path d="M0,335 Q230,378 468,382 Q710,412 955,378 Q1180,362 1400,340" fill="none" stroke="#18202c" stroke-width="1.3" opacity="0.6" />
+          <path d="M0,348 Q230,392 468,390 Q710,424 955,388 Q1180,372 1400,352" fill="none" stroke="#18202c" stroke-width="1" opacity="0.4" />
+        </g>
+      </svg>
+
+      <!-- ==================== 4 大日式木牌地标标注 ==================== -->
+      <!-- ① 正门 · 卷帘门投信口 -->
+      <div class="wooden-tag" style="left: 701px; top: 495px;" onclick="guideTo('shutter')">
+        <div class="wooden-tag-inner rounded-lg px-3.5 py-2 flex items-center gap-2 text-xs whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-amberGlow lantern-dot"></span>
+          <span class="tracking-widest font-medium">正门 · 卷帘门投信口</span>
+        </div>
+      </div>
+
+      <!-- ② 后巷 · 杂货店后门 -->
+      <div class="wooden-tag" style="left: 786px; top: 282px;" onclick="guideTo('backdoor')">
+        <div class="wooden-tag-inner rounded-lg px-3.5 py-2 flex items-center gap-2 text-xs whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-amberLamp"></span>
+          <span class="tracking-widest font-medium">后巷 · 杂货店后门</span>
+          <span id="tagWaitingCount" class="text-[10px] px-1.5 py-0.5 rounded bg-amberLamp/20 text-amberGlow">4</span>
+        </div>
+      </div>
+
+      <!-- ③ 路边 · 牛奶箱 -->
+      <div class="wooden-tag" style="left: 520px; top: 468px;" onclick="guideTo('milkbox')">
+        <div class="wooden-tag-inner rounded-lg px-3.5 py-2 flex items-center gap-2 text-xs whitespace-nowrap">
+          <span id="tagMilkDot" class="w-2 h-2 rounded-full bg-vermilion lantern-dot"></span>
+          <span class="tracking-widest font-medium">路边 · 牛奶箱</span>
+          <span id="tagMilkText" class="text-[10px] text-amberGlow">新回信</span>
+        </div>
+      </div>
+
+      <!-- ④ 街角 · 丸光园回音壁 -->
+      <div class="wooden-tag" style="left: 295px; top: 374px;" onclick="guideTo('bulletin')">
+        <div class="wooden-tag-inner rounded-lg px-3.5 py-2 flex items-center gap-2 text-xs whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-washi/65"></span>
+          <span class="tracking-widest font-medium">街角 · 丸光园回音壁</span>
+        </div>
+      </div>
+
+      <!-- ==================== 提灯流光引导器 ==================== -->
+      <div id="lanternGuide" style="left: 701px; top: 568px;">
+        <div class="relative flex items-center justify-center">
+          <div class="w-16 h-16 rounded-full bg-amberLamp/30 blur-xl absolute"></div>
+          <div class="w-6 h-6 rounded-full bg-amberGlow/40 blur-sm absolute"></div>
+          <div class="w-3 h-3 rounded-full bg-washi shadow-[0_0_16px_4px_rgba(255,215,154,0.95)]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 底部纤细悬浮毛玻璃导航条 ==================== -->
+  <nav class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 glass-dock rounded-full px-2.5 py-1.5 shadow-2xl flex items-center gap-1 sm:gap-2 max-w-[94vw] overflow-x-auto">
+    <button onclick="guideTo('shutter')" class="px-3.5 py-1.5 rounded-full text-xs tracking-wider hover:bg-amberLamp/20 transition whitespace-nowrap flex items-center gap-1.5">
+      <span>卷帘门投信口</span>
+    </button>
+    <span class="opacity-20 text-xs">|</span>
+    <button onclick="guideTo('backdoor')" class="px-3.5 py-1.5 rounded-full text-xs tracking-wider hover:bg-amberLamp/20 transition whitespace-nowrap flex items-center gap-1.5">
+      <span>杂货店后门</span>
+      <span id="dockBackDot" class="w-1.5 h-1.5 rounded-full bg-amberLamp"></span>
+    </button>
+    <span class="opacity-20 text-xs">|</span>
+    <button onclick="guideTo('milkbox')" class="px-3.5 py-1.5 rounded-full text-xs tracking-wider hover:bg-amberLamp/20 transition whitespace-nowrap flex items-center gap-1.5">
+      <span>路边牛奶箱</span>
+      <span id="dockMilkDot" class="w-1.5 h-1.5 rounded-full bg-vermilion"></span>
+    </button>
+    <span class="opacity-20 text-xs">|</span>
+    <button onclick="guideTo('bulletin')" class="px-3.5 py-1.5 rounded-full text-xs tracking-wider hover:bg-amberLamp/20 transition whitespace-nowrap">
+      丸光园回音壁
+    </button>
+  </nav>
+
+  <!-- =========================================================================
+       场景 ①：正门 · 卷帘门投信口（左/上卷帘门实景 + 右/下和纸写信）
+       ========================================================================= -->
+  <div id="scene-shutter" class="scene-modal" onclick="if(event.target===this) closeScene()">
+    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-2xl border border-amberLamp/25 bg-inkSoft/95 grid grid-cols-1 lg:grid-cols-12">
+      <!-- 左侧：复古卷帘门实景 -->
+      <div class="lg:col-span-5 shutter-steel relative p-6 flex flex-col items-center justify-between min-h-[260px] border-b lg:border-b-0 lg:border-r border-black/50">
+        <div class="absolute top-0 inset-x-0 h-44 pointer-events-none" style="background: radial-gradient(ellipse at 50% 0%, rgba(255,215,154,0.34), transparent 72%);"></div>
+
+        <!-- 竖排木质招牌 -->
+        <div class="relative z-10 flex items-start gap-4 mt-2">
+          <div class="bg-woodDeep/95 border border-amberLamp/40 px-2.5 py-4 rounded-sm shadow-xl">
+            <div class="writing-v font-display text-base text-washi">浪矢杂货店</div>
+          </div>
+          <div class="text-xs text-washi/70 leading-6 pt-1">
+            <div class="text-amberGlow tracking-widest mb-1">烦恼咨询处</div>
+            <div>请将信纸折好，</div>
+            <div>投入下方铁门信口。</div>
+          </div>
+        </div>
+
+        <!-- 立体黑色投信口 -->
+        <div class="relative z-10 my-6 flex flex-col items-center w-full">
+          <div class="slot-bezel rounded-lg p-2.5 w-60">
+            <div class="text-[10px] text-center text-washi/60 tracking-[0.4em] mb-1.5">投 信 口</div>
+            <div id="mailSlotOpening" class="slot-opening h-4 rounded-sm w-full"></div>
+          </div>
+          <div class="relative w-52 h-10 overflow-hidden pointer-events-none -mt-2.5 flex justify-center">
+            <div id="slotSlideEnv" class="hidden w-40 h-14 rounded-sm bg-[#dfd0b6] border border-[#b09a75] shadow-lg flex items-center justify-center">
+              <div class="w-3.5 h-3.5 rounded-full bg-vermilion"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative z-10 text-[11px] text-washi/45 tracking-widest">次日清晨 08:00 · 牛奶箱取信</div>
+      </div>
+
+      <!-- 右侧：精致和纸写信区 -->
+      <div class="lg:col-span-7 bg-[#241b15] p-6 sm:p-7 relative">
+        <button onclick="closeScene()" class="absolute top-4 right-4 text-washi/50 hover:text-washi text-xs tracking-widest px-2.5 py-1 rounded border border-washi/15">✕ 返回</button>
+
+        <!-- 高危心理词温和拦截卡片 -->
+        <div id="crisisBox" class="hidden mb-5 rounded-xl bg-washi text-wood p-4 border-l-4 border-vermilion shadow-lg">
+          <div class="font-semibold text-sm text-vermilion">此刻你一定承受着很沉重的痛苦，请别独自扛着</div>
+          <p class="text-xs text-wood/80 mt-1.5 leading-relaxed">
+            杂货铺愿意安静倾听，但书信无法替代即时的专业守护。如果你感到绝望或有伤害自己的念头，请立刻拨打 24 小时免费心理援助热线：
+          </p>
+          <div class="mt-2.5 flex flex-wrap gap-3 text-xs">
+            <span class="bg-white/80 px-3 py-1.5 rounded border border-wood/15">全国心理援助热线：<strong class="text-vermilion">12356</strong></span>
+            <span class="bg-white/80 px-3 py-1.5 rounded border border-wood/15">希望24热线：<strong class="text-vermilion">400-161-9995</strong></span>
+          </div>
+        </div>
+
+        <!-- 信纸与笔名 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <div class="text-[11px] text-washi/55 tracking-widest mb-2">选择信纸</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="setPaper('xuan')" data-p="xuan" class="p-btn py-1.5 rounded border text-xs transition">宣纸</button>
+              <button type="button" onclick="setPaper('kraft')" data-p="kraft" class="p-btn py-1.5 rounded border text-xs transition">牛皮纸</button>
+              <button type="button" onclick="setPaper('blue')" data-p="blue" class="p-btn py-1.5 rounded border text-xs transition">浅蓝笺</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] text-washi/55 tracking-widest mb-2">匿名笔名</div>
+            <div class="flex gap-1.5">
+              <input id="penNameInput" type="text" maxlength="16" placeholder="如：鱼店音乐人" class="flex-1 bg-woodDeep/80 border border-washi/15 rounded px-3 py-1.5 text-xs text-washi placeholder:text-washi/30 focus:outline-none focus:border-amberLamp" />
+              <button type="button" onclick="randomPenName()" class="px-2.5 py-1.5 rounded border border-washi/15 text-xs text-washi/75 hover:border-amberLamp hover:text-amberGlow transition">随机</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 标签与只需倾听 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-washi/10">
+          <div id="tagRow" class="flex flex-wrap gap-1.5"></div>
+          <label class="flex items-center gap-1.5 text-xs text-washi/75 cursor-pointer">
+            <input id="listenOnlyCheck" type="checkbox" class="accent-amberLamp" />
+            <span>只需倾听，不用给建议</span>
+          </label>
+        </div>
+
+        <!-- 书写和纸 -->
+        <div id="writePaper" class="paper-xuan rounded-lg border p-5 shadow-inner transition-colors duration-300">
+          <div class="flex items-center justify-between text-[11px] opacity-60 mb-2">
+            <span>敬启：浪矢杂货铺</span>
+            <span id="letterDate"></span>
+          </div>
+          <textarea id="letterInput" rows="6" oninput="onLetterInput(this.value)" placeholder="夜深了，把你的迷茫、遗憾或藏在心底的话，慢慢写下来吧……" class="paper-lines w-full bg-transparent resize-none focus:outline-none text-sm tracking-wide"></textarea>
+          <div class="mt-4 pt-3 border-t border-current/15 flex items-center justify-between gap-3">
+            <span class="text-[11px] opacity-60">已写 <strong id="writeCount">0</strong> 字</span>
+            <button type="button" onclick="dropLetter()" class="px-5 py-2 rounded bg-vermilion hover:brightness-110 text-washi text-xs tracking-widest shadow-md transition">
+              折好封缄 · 投入信口
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       场景 ②：后巷 · 杂货店后门（3D 推门 + 火漆拆信 + 书桌回信）
+       ========================================================================= -->
+  <div id="scene-backdoor" class="scene-modal" onclick="if(event.target===this) closeScene()">
+    <div class="w-full max-w-3xl">
+      <!-- 状态 A：昏暗小巷木门 -->
+      <div id="backDoorClosed" class="relative rounded-2xl border border-amberLamp/20 bg-inkSoft/95 p-7 sm:p-10 shadow-2xl text-center">
+        <button onclick="closeScene()" class="absolute top-4 right-4 text-washi/50 hover:text-washi text-xs tracking-widest px-2.5 py-1 rounded border border-washi/15">✕ 返回</button>
+        <div class="text-xs tracking-[0.3em] text-amberGlow/75 mb-1">BACK ALLEY</div>
+        <h2 class="font-display text-2xl tracking-[0.2em] text-washi">后巷 · 杂货店后门</h2>
+        <p class="text-xs text-washi/60 mt-2 mb-7">磨砂玻璃后透出暖黄的台灯光，推开木门，成为今晚的值班解忧人</p>
+
+        <div class="flex justify-center">
+          <div class="door-stage relative w-56 h-80 bg-woodDeep rounded-t-lg p-2.5 border-4 border-wood shadow-2xl">
+            <div id="doorWarmRoom" class="door-warm-room absolute inset-2.5 rounded-t flex flex-col items-center justify-center">
+              <div class="text-xs text-woodDeep bg-amberGlow/85 px-3 py-1 rounded-full tracking-widest">台灯已点亮</div>
+            </div>
+            <div id="doorLeaf" onclick="openBackDoor()" class="door-leaf relative w-full h-full rounded-t cursor-pointer flex flex-col items-center justify-between py-6 px-5 border border-washi/10 group">
+              <!-- 磨砂格子窗 -->
+              <div class="w-32 h-24 rounded-sm bg-gradient-to-b from-amberGlow/35 to-amberLamp/15 border-2 border-woodDeep relative">
+                <div class="absolute inset-x-0 top-1/2 h-0.5 bg-woodDeep/80"></div>
+                <div class="absolute inset-y-0 left-1/2 w-0.5 bg-woodDeep/80"></div>
+              </div>
+              <div class="writing-v text-[11px] text-washi/70 bg-woodDeep/80 px-1.5 py-2 border border-amberLamp/30">闲人免进</div>
+              <div class="w-full flex justify-end pr-1 pb-4">
+                <div class="w-4 h-4 rounded-full bg-amberLamp shadow-[0_0_12px_rgba(242,185,104,0.85)] group-hover:scale-125 transition-transform"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="openBackDoor()" class="mt-7 px-7 py-2.5 rounded bg-amberLamp text-woodDeep text-xs font-semibold tracking-[0.2em] hover:brightness-110 transition shadow-lg">
+          推开木门 · 步入书桌
+        </button>
+      </div>
+
+      <!-- 状态 B：木质书桌 -->
+      <div id="backDoorDesk" class="hidden space-y-5">
+        <div class="flex items-center justify-between bg-woodDeep/95 border border-amberLamp/25 rounded-xl px-5 py-3.5">
+          <div>
+            <h2 class="font-display text-lg tracking-widest text-washi">浪矢爷爷的书桌</h2>
+            <div class="text-xs text-washi/60 mt-0.5">收信筐内尚有 <strong id="deskCount" class="text-amberGlow">0</strong> 封未拆封的来信</div>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="closeBackDoor()" class="px-3 py-1.5 rounded border border-washi/20 text-washi/75 hover:text-washi">掩上门</button>
+            <button onclick="closeScene()" class="px-3 py-1.5 rounded border border-washi/20 text-washi/75 hover:text-washi">✕ 返回</button>
+          </div>
+        </div>
+
+        <!-- 抽信筐 -->
+        <div id="deskBasket" class="rounded-2xl bg-[#241b15] border border-amberLamp/20 p-10 text-center shadow-2xl">
+          <div class="w-14 h-14 mx-auto rounded-full bg-amberLamp/15 border border-amberLamp/35 flex items-center justify-center text-amberGlow font-display text-xl mb-4">信</div>
+          <p class="text-sm text-washi/80 max-w-md mx-auto leading-relaxed">
+            台灯暖黄，收信筐里静静躺着陌生人的烦恼。随机抽取一封，点击朱红火漆拆开阅读吧。
+          </p>
+          <button onclick="drawLetter()" class="mt-6 px-7 py-2.5 rounded bg-amberLamp text-woodDeep text-xs font-semibold tracking-[0.2em] hover:brightness-110 transition">
+            随机抽一封未拆封的信
+          </button>
+        </div>
+
+        <!-- 3D 火漆拆信 -->
+        <div id="deskUnseal" class="hidden rounded-2xl bg-[#241b15] border border-amberLamp/20 p-10 text-center shadow-2xl">
+          <div class="text-xs text-amberGlow/85 tracking-[0.25em] mb-7">点击朱红火漆印章拆封来信</div>
+          <div class="seal-stage relative w-72 h-44 mx-auto cursor-pointer" onclick="unsealLetter()">
+            <div id="unsealSheet" class="seal-sheet absolute inset-x-4 top-4 h-32 rounded-sm bg-washi border border-wood/20 p-4 opacity-0">
+              <div class="h-1.5 w-14 bg-wood/25 rounded mb-2"></div>
+              <div class="h-1.5 w-full bg-wood/15 rounded mb-2"></div>
+              <div class="h-1.5 w-4/5 bg-wood/15 rounded"></div>
+            </div>
+            <div class="absolute inset-0 rounded-md bg-gradient-to-b from-[#dfd0b6] to-[#c7b392] border border-[#9e8968] shadow-2xl"></div>
+            <div id="unsealFlap" class="seal-flap absolute top-0 inset-x-0 h-26 z-20">
+              <svg viewBox="0 0 288 104" class="w-full h-full drop-shadow">
+                <polygon points="0,0 288,0 144,96" fill="#e7dac3" stroke="#ab9675" stroke-width="1.5" />
+              </svg>
+              <div class="absolute left-1/2 bottom-0.5 -translate-x-1/2 w-11 h-11 rounded-full bg-vermilion border-2 border-washi/40 shadow-lg flex items-center justify-center text-washi font-calligraphy text-base hover:scale-110 transition-transform">
+                浪
+              </div>
+            </div>
+          </div>
+          <div id="unsealHint" class="mt-7 text-xs text-washi/60 tracking-wider"></div>
+        </div>
+
+        <!-- 读信与回信 -->
+        <div id="deskReadReply" class="hidden space-y-5">
+          <div id="readCard" class="paper-xuan rounded-xl border p-6 sm:p-7 shadow-2xl selectable">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-current/15 text-xs">
+              <div class="flex items-center gap-2">
+                <span id="readAuthor" class="font-semibold text-sm"></span>
+                <span id="readTag" class="px-2 py-0.5 rounded bg-wood/10"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="readListen" class="hidden px-2 py-0.5 rounded bg-vermilion/15 text-vermilion">只需倾听</span>
+                <span id="readTime" class="opacity-60"></span>
+              </div>
+            </div>
+            <p id="readBody" class="whitespace-pre-line leading-8 text-sm sm:text-base"></p>
+            <div class="mt-4 pt-3 border-t border-current/10 text-right">
+              <button onclick="drawLetter(true)" class="text-xs opacity-60 hover:opacity-100 underline underline-offset-4">换一封来信</button>
+            </div>
+          </div>
+
+          <div id="replyBox" class="rounded-xl bg-[#241b15] border border-amberLamp/25 p-5 sm:p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-3 text-xs">
+              <span class="text-washi tracking-widest">提笔回信</span>
+              <span class="text-amberGlow/75">署名：浪矢杂货铺 · 深夜值班人</span>
+            </div>
+            <textarea id="replyInput" rows="5" oninput="onReplyInput(this.value)" placeholder="请用真诚、温柔的文字回复这封来信（不少于 10 字）……" class="w-full rounded bg-woodDeep/80 border border-washi/15 p-3.5 text-sm text-washi placeholder:text-washi/30 leading-7 focus:outline-none focus:border-amberLamp resize-none"></textarea>
+            <div class="mt-4 flex items-center justify-between gap-3">
+              <span id="replyCount" class="text-xs text-washi/55">已写 0 字</span>
+              <button onclick="sendReply()" class="px-6 py-2 rounded bg-amberLamp text-woodDeep text-xs font-semibold tracking-widest hover:brightness-110 transition">
+                封缄回信 · 投回时光
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       场景 ③：路边 · 牛奶箱（搪瓷牛奶箱 + 破晓快进 + 方形朱红印章）
+       ========================================================================= -->
+  <div id="scene-milkbox" class="scene-modal" onclick="if(event.target===this) closeScene()">
+    <div class="w-full max-w-3xl space-y-5">
+      <div class="relative rounded-2xl bg-[#241b15] border border-amberLamp/25 p-6 sm:p-8 shadow-2xl">
+        <button onclick="closeScene()" class="absolute top-4 right-4 text-washi/50 hover:text-washi text-xs tracking-widest px-2.5 py-1 rounded border border-washi/15">✕ 返回</button>
+
+        <div class="flex flex-col md:flex-row items-center gap-8">
+          <!-- 昭和蓝白搪瓷牛奶箱 -->
+          <div class="flex flex-col items-center shrink-0">
+            <div class="milk-stage relative w-40 cursor-pointer" onclick="clickMilkbox()" title="点击掀开牛奶箱">
+              <div id="milkRiseEnv" class="hidden absolute left-1/2 -translate-x-1/2 top-2 w-28 h-18 rounded-sm bg-washi border border-wood/25 shadow-lg z-10 flex items-center justify-center">
+                <div class="w-full h-2 bg-vermilion/80"></div>
+              </div>
+              <div id="milkLid" class="milk-lid relative z-20 w-44 -ml-2 h-8 rounded-t-md bg-gradient-to-b from-[#2f5678] to-[#1f3b54] border border-white/25 shadow-md flex items-center justify-center">
+                <div class="w-10 h-1 rounded-full bg-white/35"></div>
+              </div>
+              <div class="relative z-10 w-40 h-38 rounded-b-md bg-gradient-to-b from-[#f2f5f7] to-[#dce3e9] border-x border-b border-[#98adc0] shadow-xl flex flex-col items-center justify-center text-[#203c56] p-3">
+                <div class="text-[10px] tracking-[0.3em] opacity-65">NAMIYA</div>
+                <div class="font-display text-base tracking-widest mt-0.5">浪矢牛奶箱</div>
+                <div class="w-8 h-0.5 bg-[#2f5678]/30 my-2"></div>
+                <div id="milkBoxBadge" class="text-[11px] text-vermilion font-medium">有新回信</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-1 text-center md:text-left">
+            <div class="text-xs tracking-[0.3em] text-amberGlow/75">MILK BOX</div>
+            <h2 class="font-display text-2xl tracking-[0.18em] text-washi mt-0.5">路边 · 牛奶箱</h2>
+            <p class="text-xs text-washi/65 mt-2 leading-relaxed">
+              点击牛奶箱即可掀盖取出回信。若信件仍在等待次日清晨，可点击「快进至明早 8:00」点亮小镇破晓并立即查收。
+            </p>
+            <input id="codeFilter" type="text" oninput="renderMilkbox()" placeholder="输入取信暗号检索（如 NM-8042）" class="mt-4 w-full sm:w-72 rounded bg-woodDeep/80 border border-washi/15 px-3.5 py-2 text-xs text-washi placeholder:text-washi/30 focus:outline-none focus:border-amberLamp" />
+          </div>
+        </div>
+      </div>
+
+      <div id="milkList" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       场景 ④：街角 · 丸光园回音壁（书页对开式馆藏排版）
+       ========================================================================= -->
+  <div id="scene-bulletin" class="scene-modal" onclick="if(event.target===this) closeScene()">
+    <div class="w-full max-w-4xl rounded-2xl bg-washi text-wood border-4 border-wood shadow-2xl overflow-hidden relative">
+      <button onclick="closeScene()" class="absolute top-4 right-4 z-10 text-wood/55 hover:text-wood text-xs tracking-widest px-2.5 py-1 rounded border border-wood/20 bg-washi/80">✕ 返回</button>
+
+      <div class="px-6 sm:px-10 pt-8 pb-5 border-b border-wood/15 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div class="text-[11px] tracking-[0.35em] text-vermilion uppercase">MARUMITSU ARCHIVE</div>
+          <h2 class="font-display text-2xl sm:text-3xl tracking-[0.2em] mt-1">丸光园回音壁 · 馆藏书信</h2>
+        </div>
+        <button onclick="resetAllData()" class="text-xs text-wood/50 hover:text-vermilion underline underline-offset-4">重置演示数据</button>
+      </div>
+
+      <!-- 书页对开式排版 -->
+      <div id="archivePages" class="divide-y divide-wood/15 selectable"></div>
+    </div>
+  </div>
+
+  <!-- 飞行信封 -->
+  <div id="flyingEnvelope" class="hidden w-60 h-36">
+    <div class="relative w-full h-full rounded bg-gradient-to-b from-[#e4d5bc] to-[#cbb795] border border-[#9e8968] shadow-2xl overflow-hidden">
+      <div id="flyFlap" class="flap-3d open absolute top-0 inset-x-0 h-22 z-10">
+        <svg viewBox="0 0 240 88" class="w-full h-full">
+          <polygon points="0,0 240,0 120,82" fill="#ece0cb" stroke="#ab9675" stroke-width="1.5" />
+        </svg>
+      </div>
+      <div id="flyWax" class="opacity-0 scale-150 transition-all duration-300 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-vermilion border border-washi/50 flex items-center justify-center text-washi font-calligraphy text-sm shadow">
+        浪
+      </div>
+    </div>
+  </div>
+
+  <!-- 取信凭证小票弹窗 -->
+  <div id="receiptModal" class="fixed inset-0 z-60 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+    <div class="bg-washi text-wood rounded-lg max-w-xs w-full p-6 text-center border border-wood/25 shadow-2xl">
+      <div class="text-[10px] tracking-[0.35em] text-wood/55 border-b border-dashed border-wood/25 pb-2">浪矢杂货店 · 取信凭证</div>
+      <h3 class="font-display text-xl tracking-widest mt-4">信件已投入卷帘门</h3>
+      <p class="text-xs text-wood/70 mt-2 leading-relaxed">明早 8:00 可凭下方暗号前往路边牛奶箱查收回信。</p>
+      <div class="my-5 py-3 px-4 rounded bg-wood/5 border border-wood/15">
+        <div class="text-[10px] text-wood/55 tracking-widest">取信暗号</div>
+        <div class="flex items-center justify-center gap-2 mt-1">
+          <span id="receiptCode" class="text-lg font-bold tracking-[0.2em] text-vermilion">NM-8042</span>
+          <button onclick="copyReceipt()" class="px-2 py-0.5 rounded bg-wood text-washi text-[10px]">复制</button>
+        </div>
+      </div>
+      <div class="flex gap-2 text-xs">
+        <button onclick="closeReceipt(false)" class="flex-1 py-2 rounded border border-wood/25 text-wood/75">返回小镇</button>
+        <button onclick="closeReceipt(true)" class="flex-1 py-2 rounded bg-vermilion text-washi">前往牛奶箱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 感谢卡弹窗 -->
+  <div id="thanksModal" class="fixed inset-0 z-60 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+    <div class="bg-washi text-wood rounded-lg max-w-md w-full p-6 border border-wood/25 shadow-2xl">
+      <h3 class="font-display text-xl tracking-widest">留下一张感谢卡</h3>
+      <p class="text-xs text-wood/65 mt-1">写一句简短的致谢，并盖上朱砂「已解忧」方印。</p>
+      <textarea id="thanksInput" rows="3" maxlength="100" placeholder="谢谢你的回信，读完之后心里平静了许多……" class="mt-3 w-full rounded border border-wood/20 bg-white/75 p-3 text-sm text-wood focus:outline-none focus:border-vermilion resize-none"></textarea>
+      <div class="mt-4 flex justify-end gap-2 text-xs">
+        <button onclick="closeThanks()" class="px-4 py-2 rounded border border-wood/25 text-wood/70">取消</button>
+        <button onclick="submitThanks()" class="px-5 py-2 rounded bg-vermilion text-washi tracking-wider">盖上「已解忧」方印</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-18 left-1/2 -translate-x-1/2 z-80 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toastMsg" class="px-5 py-2 rounded-full bg-woodDeep/95 border border-amberLamp/35 text-washi text-xs tracking-wider shadow-2xl"></div>
+  </div>
+
+  <script>
+    // ==================== 常量与初始数据 ====================
+    const STORAGE_KEY = 'namiya_picturebook_v4';
+    const TAGS = ['迷茫', '感情', '职场', '家庭', '只是想说说'];
+    const PEN_NAMES = [
+      '鱼店音乐人', '月下听风人', '失眠的月亮', '末班车乘客',
+      '窗台绿萝', '旧书店常客', '雨夜拾光', '过期明信片'
+    ];
+    const CRISIS_WORDS = ['轻生', '不想活', '自杀', '割腕', '跳楼', '结束生命', '活不下去', '想死'];
+
+    const LANDMARKS = {
+      shutter:  { x: 701, y: 560, fx: 0,   fy: -60 },
+      backdoor: { x: 786, y: 278, fx: -90, fy: 115 },
+      milkbox:  { x: 520, y: 545, fx: 165, fy: -50 },
+      bulletin: { x: 295, y: 472, fx: 330, fy: 15  },
+    };
+
+    const ARCHIVES = [
+      {
+        title: '致站在人生岔路口的“鱼店音乐人”',
+        from: '鱼店音乐人',
+        tag: '梦想与抉择',
+        q: '坚持写歌四年仍无起色，父亲身体日渐衰弱，我是否该放弃音乐回家继承鱼店？',
+        a: '请千万不要放弃，直到最后都拼命挣扎吧。你留下的音乐种子，一定会在某个意想不到的地方开花结果，哪怕你自己当时并不知道。'
+      },
+      {
+        title: '关于“一张白纸”的未来地图',
+        from: '迷途的小狗',
+        tag: '勇气与自由',
+        q: '害怕走错路，不知道该怎样规划未来，总觉得眼前的世界一片空白。',
+        a: '正因为是一张白纸，才可以随心所欲地描绘地图。一切全在你自己。对你来说，一切都是自由的，在你面前是无限的可能。'
+      },
+      {
+        title: '深夜加班后只想被安静听见',
+        from: '末班车乘客',
+        tag: '温柔倾听',
+        q: '不需要大道理，只是今天很累，想找一盏亮着灯的屋檐歇一歇。',
+        a: '杂货铺的灯今晚一直为你亮着。认真撑过每一天的你，已经非常了不起了。回家喝杯热牛奶，把疲惫交给夜色吧。'
+      }
+    ];
+
+    const DEFAULT_LETTERS = [
+      {
+        id: 'init-milk-1',
+        code: 'NM-8042',
+        author: '失眠的月亮',
+        tag: '迷茫',
+        paper: 'xuan',
+        listenOnly: false,
+        content: '浪矢爷爷您好：\n\n毕业第三年，身边的朋友都在各自的人生轨道上加速奔跑，而我每天挤在早晚高峰的地铁里，总觉得自己像被按了暂停键一样，既不敢辞职，又看不到前方的路。',
+        createdAt: '昨晚 23:42',
+        isUserOwn: true,
+        status: 'replied',
+        reply: {
+          author: '浪矢杂货铺 · 浪矢爷爷',
+          repliedAt: '今早 08:00',
+          isRead: false,
+          content: '失眠的月亮，你好：\n\n人生并不是一场所有人都在同一条跑道上冲刺的比赛。挤在地铁里的每一天、认真生活的每一个瞬间，都不是白费的，它们正在悄悄为你积蓄力量。\n\n你的地图还是一张白纸，这正意味着，你随时可以画上新的方向。今晚先好好睡一觉吧。'
+        },
+        thanks: null
+      },
+      {
+        id: 'init-back-1',
+        code: 'NM-3109',
+        author: '鱼店音乐人',
+        tag: '迷茫',
+        paper: 'kraft',
+        listenOnly: false,
+        content: '店主你好：\n\n我一直梦想着靠写歌谋生，但坚持了四年依然没有起色。家里的老父亲身体越来越不好，希望我回去接手鱼店。我到底该怎么选？',
+        createdAt: '昨晚 22:15',
+        isUserOwn: false,
+        status: 'waiting',
+        reply: null,
+        thanks: null
+      },
+      {
+        id: 'init-back-2',
+        code: 'NM-5521',
+        author: '末班车乘客',
+        tag: '职场',
+        paper: 'blue',
+        listenOnly: true,
+        content: '今晚又加班到十一点，错过末班公交后一个人走了三公里。不用给我提什么建议，只要有人知道我今天很努力地撑过来了，就够了。',
+        createdAt: '今天 00:18',
+        isUserOwn: false,
+        status: 'waiting',
+        reply: null,
+        thanks: null
+      },
+      {
+        id: 'init-back-3',
+        code: 'NM-6740',
+        author: '窗台绿萝',
+        tag: '感情',
+        paper: 'xuan',
+        listenOnly: false,
+        content: '和一个曾经无话不谈的人慢慢断了联系。没有吵架，只是聊天记录停留在三个月前的一个“晚安”。大家都是怎么学会体面地和重要的人告别的呢？',
+        createdAt: '昨晚 21:05',
+        isUserOwn: false,
+        status: 'waiting',
+        reply: null,
+        thanks: null
+      },
+      {
+        id: 'init-back-4',
+        code: 'NM-9104',
+        author: '旧书店常客',
+        tag: '家庭',
+        paper: 'kraft',
+        listenOnly: false,
+        content: '父母总是习惯用“为你好”来安排我的人生。我不想让他们伤心，但每次顺从之后心里又充满委屈。怎样才能既不伤害他们，又守住自己的边界呢？',
+        createdAt: '今天 01:05',
+        isUserOwn: false,
+        status: 'waiting',
+        reply: null,
+        thanks: null
+      }
+    ];
+
+    // ==================== 全局状态 ====================
+    let letters = [];
+    let isDawn = false;
+    let activeScene = null;
+    let selectedPaper = 'xuan';
+    let selectedTag = '迷茫';
+    let isDoorOpen = false;
+    let currentDrawnId = null;
+    let currentThanksId = null;
+    let expandedMilkId = null;
+    let isDropping = false;
+    let isGuiding = false;
+
+    let panX = 0, panY = 0, scale = 1;
+    let guidePos = { x: 701, y: 568 };
+
+    let audioCtx = null, rainNode = null, rainGain = null, isAudioOn = false;
+
+    // ==================== 初始化 ====================
+    window.onload = function () {
+      loadData();
+      initAtmosphereCanvas();
+      initMapControls();
+      renderTags();
+      renderArchives();
+      setPaper('xuan');
+      const d = new Date();
+      document.getElementById('letterDate').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+      resetMapView(true);
+      updateIndicators();
+    };
+
+    function resetMapView(silent = false) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      scale = Math.max(0.68, Math.min(1.08, Math.min(vw / 1280, vh / 780)));
+      panX = 0; panY = 0;
+      applyTransform();
+      if (!silent) showToast('视角已复位至小镇全景。');
+    }
+
+    function applyTransform() {
+      document.getElementById('mapWorld').style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    }
+
+    function initMapControls() {
+      const vp = document.getElementById('mapViewport');
+      const world = document.getElementById('mapWorld');
+      let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+
+      const down = (x, y) => {
+        if (activeScene) return;
+        dragging = true; sx = x; sy = y; ox = panX; oy = panY;
+        world.classList.add('dragging');
+      };
+      const move = (x, y) => {
+        if (!dragging) return;
+        panX = Math.max(-420, Math.min(420, ox + (x - sx)));
+        panY = Math.max(-260, Math.min(260, oy + (y - sy)));
+        applyTransform();
+      };
+      const up = () => {
+        if (!dragging) return;
+        dragging = false;
+        world.classList.remove('dragging');
+      };
+
+      vp.addEventListener('mousedown', (e) => { if (!e.target.closest('.wooden-tag')) down(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', (e) => move(e.clientX, e.clientY));
+      window.addEventListener('mouseup', up);
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1 && !e.target.closest('.wooden-tag')) down(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      window.addEventListener('touchend', up);
+
+      // 滚轮缩放
+      vp.addEventListener('wheel', (e) => {
+        if (activeScene) return;
+        e.preventDefault();
+        scale = Math.max(0.62, Math.min(1.55, scale - e.deltaY * 0.0008));
+        applyTransform();
+      }, { passive: false });
+
+      window.addEventListener('resize', () => { if (!activeScene) resetMapView(true); });
+    }
+
+    // ==================== 提灯流光沿石板路滑行 ====================
+    function spawnFootprint(x, y) {
+      const dot = document.createElement('div');
+      dot.className = 'footprint-dot';
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+      document.getElementById('mapWorld').appendChild(dot);
+      setTimeout(() => dot.remove(), 1500);
+    }
+
+    function guideTo(key) {
+      if (isGuiding) return;
+      const target = LANDMARKS[key];
+      if (!target) return;
+
+      isGuiding = true;
+      const guide = document.getElementById('lanternGuide');
+      const path = [];
+
+      if (key === 'backdoor' && guidePos.y > 380) {
+        path.push({ x: 450, y: 550 }, { x: 450, y: 278 }, { x: target.x, y: target.y });
+      } else if (guidePos.y < 340 && key !== 'backdoor') {
+        path.push({ x: 450, y: 278 }, { x: 450, y: 550 }, { x: target.x, y: target.y });
+      } else {
+        path.push({ x: target.x, y: target.y });
+      }
+
+      // 镜头平滑推近
+      panX = target.fx;
+      panY = target.fy;
+      scale = window.innerWidth < 640 ? 1.02 : 1.24;
+      applyTransform();
+
+      let i = 0;
+      function step() {
+        if (i >= path.length) {
+          isGuiding = false;
+          openScene(key);
+          return;
+        }
+        const pt = path[i++];
+        spawnFootprint(guidePos.x, guidePos.y);
+        guidePos = { x: pt.x, y: pt.y };
+        guide.style.left = `${pt.x}px`;
+        guide.style.top = `${pt.y}px`;
+        playSfx('chime');
+        setTimeout(() => {
+          spawnFootprint(pt.x, pt.y);
+          step();
+        }, 420);
+      }
+      step();
+    }
+
+    function openScene(key) {
+      activeScene = key;
+      document.querySelectorAll('.scene-modal').forEach((m) => m.classList.remove('open'));
+      const el = document.getElementById(`scene-${key}`);
+      if (el) el.classList.add('open');
+      if (key === 'milkbox') renderMilkbox();
+      updateIndicators();
+    }
+
+    function closeScene() {
+      activeScene = null;
+      document.querySelectorAll('.scene-modal').forEach((m) => m.classList.remove('open'));
+      resetMapView(true);
+    }
+
+    // ==================== 昼夜切换 ====================
+    function toggleDayNight(forceDawn = null) {
+      isDawn = forceDawn !== null ? forceDawn : !isDawn;
+      document.body.classList.toggle('theme-dawn', isDawn);
+      document.getElementById('hudTimeText').textContent = isDawn ? '次日清晨 · 08:00' : '昭和夜雨 · 23:40';
+      document.getElementById('iconMoon').classList.toggle('hidden', isDawn);
+      document.getElementById('iconSun').classList.toggle('hidden', !isDawn);
+    }
+
+    // ==================== 数据持久化 ====================
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        letters = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_LETTERS));
+      } catch (e) {
+        letters = JSON.parse(JSON.stringify(DEFAULT_LETTERS));
+      }
+    }
+
+    function saveData() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(letters)); } catch (e) {}
+      updateIndicators();
+    }
+
+    function resetAllData() {
+      letters = JSON.parse(JSON.stringify(DEFAULT_LETTERS));
+      expandedMilkId = null; currentDrawnId = null;
+      saveData();
+      if (activeScene === 'milkbox') renderMilkbox();
+      showToast('已重置为初始馆藏与演示数据。');
+    }
+
+    function updateIndicators() {
+      const waiting = letters.filter((l) => l.status === 'waiting').length;
+      document.getElementById('tagWaitingCount').textContent = waiting;
+      document.getElementById('deskCount').textContent = waiting;
+      document.getElementById('dockBackDot').classList.toggle('hidden', waiting === 0);
+
+      const unread = letters.filter((l) => l.isUserOwn && l.status === 'replied' && l.reply && !l.reply.isRead).length;
+      document.getElementById('tagMilkDot').classList.toggle('hidden', unread === 0);
+      document.getElementById('tagMilkText').textContent = unread > 0 ? `${unread} 封新回信` : '静候回信';
+      document.getElementById('dockMilkDot').classList.toggle('hidden', unread === 0);
+
+      const lid = document.getElementById('milkLid');
+      const badge = document.getElementById('milkBoxBadge');
+      if (lid) lid.classList.toggle('breath', unread > 0);
+      if (badge) badge.textContent = unread > 0 ? `有 ${unread} 封新回信` : '静候晨曦';
+
+      const latest = letters.find((l) => l.isUserOwn);
+      const codeWrap = document.getElementById('hudCodeWrap');
+      if (latest) {
+        document.getElementById('hudCodeVal').textContent = latest.code;
+        codeWrap.classList.remove('hidden');
+      }
+    }
+
+    function copyLatestCode() {
+      const c = document.getElementById('hudCodeVal').textContent;
+      copyText(c);
+      showToast(`已复制取信暗号：${c}`);
+    }
+
+    // ==================== Canvas 氛围层（雨滴+河面涟漪 / 晨光微尘+花瓣） ====================
+    function initAtmosphereCanvas() {
+      const canvas = document.getElementById('atmosphereCanvas');
+      const ctx = canvas.getContext('2d');
+      let drops = [], ripples = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        drops = Array.from({ length: Math.min(72, Math.floor(canvas.width / 18)) }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          len: 10 + Math.random() * 14,
+          v: 3.2 + Math.random() * 3.8,
+          a: 0.08 + Math.random() * 0.18
+        }));
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (!isDawn) {
+          // 深夜细腻斜雨
+          for (const d of drops) {
+            ctx.strokeStyle = `rgba(210, 226, 244, ${d.a})`;
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(d.x, d.y);
+            ctx.lineTo(d.x - 2.2, d.y + d.len);
+            ctx.stroke();
+            d.y += d.v;
+            d.x -= 0.7;
+            if (d.y > canvas.height) {
+              if (Math.random() < 0.12 && ripples.length < 14) {
+                ripples.push({ x: d.x, y: canvas.height * (0.78 + Math.random() * 0.2), r: 1, max: 14 + Math.random() * 12, a: 0.32 });
+              }
+              d.y = -15;
+              d.x = Math.random() * (canvas.width + 40);
+            }
+          }
+          // 河面微弱涟漪
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const rp = ripples[i];
+            ctx.strokeStyle = `rgba(242, 185, 104, ${rp.a})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            rp.r += 0.35;
+            rp.a -= 0.008;
+            if (rp.a <= 0 || rp.r > rp.max) ripples.splice(i, 1);
+          }
+        } else {
+          // 破晓金色晨光微尘与零星花瓣
+          for (const d of drops) {
+            ctx.fillStyle = d.len > 19 ? `rgba(223, 183, 190, ${d.a * 2.2})` : `rgba(255, 238, 198, ${d.a * 2.4})`;
+            ctx.beginPath();
+            ctx.ellipse(d.x, d.y, d.len > 19 ? 3.2 : 1.6, d.len > 19 ? 1.8 : 1.6, d.y * 0.02, 0, Math.PI * 2);
+            ctx.fill();
+            d.y += d.v * 0.16;
+            d.x += Math.sin(d.y * 0.02) * 0.45;
+            if (d.y > canvas.height) {
+              d.y = -10;
+              d.x = Math.random() * canvas.width;
+            }
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    // ==================== Web Audio API 柔和雨声与物理音效 ====================
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function toggleAudio() {
+      isAudioOn = !isAudioOn;
+      document.getElementById('audioIndicator').classList.toggle('hidden', !isAudioOn);
+      if (isAudioOn) {
+        startRain();
+        showToast('已开启深夜细雨与轻柔交互音效。');
+      } else {
+        stopRain();
+      }
+    }
+
+    function startRain() {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const size = audioCtx.sampleRate * 3;
+        const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < size; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          data[i] = (b0 + b1 + b2 + w * 0.015) * 0.12;
+        }
+        rainNode = audioCtx.createBufferSource();
+        rainNode.buffer = buf;
+        rainNode.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 620;
+
+        rainGain = audioCtx.createGain();
+        rainGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+        rainGain.gain.linearRampToValueAtTime(0.38, audioCtx.currentTime + 0.9);
+
+        rainNode.connect(filter);
+        filter.connect(rainGain);
+        rainGain.connect(audioCtx.destination);
+        rainNode.start();
+      } catch (e) {}
+    }
+
+    function stopRain() {
+      if (rainNode && rainGain && audioCtx) {
+        rainGain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+        setTimeout(() => {
+          try { rainNode.stop(); rainNode.disconnect(); } catch (e) {}
+          rainNode = null;
+        }, 380);
+      }
+    }
+
+    function playSfx(type) {
+      if (!isAudioOn) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'chime') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.18);
+        } else if (type === 'paper') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(380, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now); osc.stop(now + 0.26);
+        } else if (type === 'door') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(110, now);
+          osc.frequency.linearRampToValueAtTime(68, now + 0.42);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now); osc.stop(now + 0.48);
+        } else if (type === 'stamp') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.18);
+        }
+      } catch (e) {}
+    }
+
+    // ==================== 场景一：卷帘门写信与投递 ====================
+    function renderTags() {
+      document.getElementById('tagRow').innerHTML = TAGS.map((t) => `
+        <button type="button" onclick="selectTag('${t}')" class="px-2.5 py-1 rounded text-xs border transition ${
+          t === selectedTag ? 'bg-amberLamp text-woodDeep border-amberLamp font-medium' : 'border-washi/15 text-washi/65 hover:border-amberLamp/50'
+        }">${t}</button>
+      `).join('');
+    }
+
+    function selectTag(t) { selectedTag = t; renderTags(); }
+
+    function setPaper(p) {
+      selectedPaper = p;
+      const wp = document.getElementById('writePaper');
+      wp.classList.remove('paper-xuan', 'paper-kraft', 'paper-blue');
+      wp.classList.add(`paper-${p}`);
+      document.querySelectorAll('.p-btn').forEach((b) => {
+        const active = b.dataset.p === p;
+        b.classList.toggle('border-amberLamp', active);
+        b.classList.toggle('text-amberGlow', active);
+        b.classList.toggle('bg-amberLamp/15', active);
+        b.classList.toggle('border-washi/15', !active);
+        b.classList.toggle('text-washi/65', !active);
+      });
+    }
+
+    function randomPenName() {
+      document.getElementById('penNameInput').value = PEN_NAMES[Math.floor(Math.random() * PEN_NAMES.length)];
+    }
+
+    function onLetterInput(val) {
+      document.getElementById('writeCount').textContent = val.trim().length;
+      document.getElementById('crisisBox').classList.toggle('hidden', !CRISIS_WORDS.some((w) => val.includes(w)));
+    }
+
+    function dropLetter() {
+      if (isDropping) return;
+      const input = document.getElementById('letterInput');
+      const content = input.value.trim();
+      if (content.length < 5) {
+        showToast('再多写几句心事吧，哪怕只有简短的一小段。');
+        input.focus();
+        return;
+      }
+
+      isDropping = true;
+      const author = document.getElementById('penNameInput').value.trim() || PEN_NAMES[Math.floor(Math.random() * PEN_NAMES.length)];
+      const listenOnly = document.getElementById('listenOnlyCheck').checked;
+      const code = `NM-${Math.floor(1000 + Math.random() * 9000)}`;
+      const now = new Date();
+      const timeStr = `今天 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const item = {
+        id: 'l-' + Date.now(), code, author, tag: selectedTag, paper: selectedPaper, listenOnly, content,
+        createdAt: timeStr, isUserOwn: true, status: 'waiting', reply: null, thanks: null
+      };
+
+      const sRect = document.getElementById('writePaper').getBoundingClientRect();
+      const tRect = document.getElementById('mailSlotOpening').getBoundingClientRect();
+      const fly = document.getElementById('flyingEnvelope');
+      const flap = document.getElementById('flyFlap');
+      const wax = document.getElementById('flyWax');
+
+      fly.style.transition = 'none';
+      fly.style.left = `${sRect.left + sRect.width / 2 - 120}px`;
+      fly.style.top = `${Math.max(100, sRect.top + sRect.height / 2 - 72)}px`;
+      fly.style.transform = 'scale(1)';
+      flap.classList.remove('closed'); flap.classList.add('open');
+      wax.classList.add('opacity-0', 'scale-150');
+      fly.classList.remove('hidden');
+
+      setTimeout(() => { flap.classList.remove('open'); flap.classList.add('closed'); }, 120);
+      setTimeout(() => { wax.classList.remove('opacity-0', 'scale-150'); playSfx('stamp'); }, 480);
+
+      setTimeout(() => {
+        fly.style.transition = 'all 0.62s cubic-bezier(0.22, 1, 0.36, 1)';
+        fly.style.left = `${tRect.left + tRect.width / 2 - 120}px`;
+        fly.style.top = `${tRect.top - 10}px`;
+        fly.style.transform = 'scale(0.68)';
+      }, 840);
+
+      setTimeout(() => {
+        fly.classList.add('hidden');
+        const opening = document.getElementById('mailSlotOpening');
+        const slide = document.getElementById('slotSlideEnv');
+        opening.classList.add('glow');
+        slide.classList.remove('hidden', 'anim-slot-in');
+        void slide.offsetWidth;
+        slide.classList.add('anim-slot-in');
+        playSfx('paper');
+
+        setTimeout(() => {
+          opening.classList.remove('glow');
+          slide.classList.add('hidden');
+
+          letters.unshift(item);
+          saveData();
+          input.value = '';
+          document.getElementById('writeCount').textContent = '0';
+          document.getElementById('listenOnlyCheck').checked = false;
+          document.getElementById('crisisBox').classList.add('hidden');
+
+          document.getElementById('receiptCode').textContent = code;
+          const m = document.getElementById('receiptModal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+          isDropping = false;
+        }, 700);
+      }, 1500);
+    }
+
+    function copyReceipt() {
+      const c = document.getElementById('receiptCode').textContent;
+      copyText(c);
+      showToast(`已复制取信暗号：${c}`);
+    }
+
+    function closeReceipt(goMilk) {
+      const m = document.getElementById('receiptModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      closeScene();
+      if (goMilk) setTimeout(() => guideTo('milkbox'), 220);
+    }
+
+    // ==================== 场景二：后门推门 + 火漆拆信 ====================
+    function openBackDoor() {
+      if (isDoorOpen) return;
+      isDoorOpen = true;
+      playSfx('door');
+      document.getElementById('doorLeaf').classList.add('open');
+      document.getElementById('doorWarmRoom').classList.add('lit');
+      setTimeout(() => {
+        document.getElementById('backDoorClosed').classList.add('hidden');
+        document.getElementById('backDoorDesk').classList.remove('hidden');
+      }, 1100);
+    }
+
+    function closeBackDoor() {
+      isDoorOpen = false;
+      playSfx('door');
+      document.getElementById('backDoorDesk').classList.add('hidden');
+      document.getElementById('backDoorClosed').classList.remove('hidden');
+      setTimeout(() => {
+        document.getElementById('doorLeaf').classList.remove('open');
+        document.getElementById('doorWarmRoom').classList.remove('lit');
+      }, 60);
+    }
+
+    function drawLetter(excludeCurrent = false) {
+      let pool = letters.filter((l) => l.status === 'waiting');
+      if (pool.length === 0) {
+        showToast('收信筐里的来信都已经被温柔回复啦。');
+        document.getElementById('deskBasket').classList.remove('hidden');
+        document.getElementById('deskUnseal').classList.add('hidden');
+        document.getElementById('deskReadReply').classList.add('hidden');
+        return;
+      }
+      if (excludeCurrent && pool.length > 1) pool = pool.filter((l) => l.id !== currentDrawnId);
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      currentDrawnId = chosen.id;
+
+      document.getElementById('unsealFlap').classList.remove('opened');
+      document.getElementById('unsealSheet').classList.remove('pulled');
+      document.getElementById('unsealHint').textContent = `来自「${chosen.author}」· #${chosen.tag}`;
+
+      document.getElementById('deskBasket').classList.add('hidden');
+      document.getElementById('deskReadReply').classList.add('hidden');
+      document.getElementById('deskUnseal').classList.remove('hidden');
+    }
+
+    function unsealLetter() {
+      const chosen = letters.find((l) => l.id === currentDrawnId);
+      if (!chosen) return;
+      playSfx('paper');
+      document.getElementById('unsealFlap').classList.add('opened');
+      setTimeout(() => document.getElementById('unsealSheet').classList.add('pulled'), 260);
+      setTimeout(() => {
+        const card = document.getElementById('readCard');
+        const p = ['xuan', 'kraft', 'blue'].includes(chosen.paper) ? chosen.paper : 'xuan';
+        card.className = `rounded-xl border p-6 sm:p-7 shadow-2xl selectable paper-${p}`;
+        document.getElementById('readAuthor').textContent = chosen.author;
+        document.getElementById('readTag').textContent = `# ${chosen.tag}`;
+        document.getElementById('readTime').textContent = chosen.createdAt;
+        document.getElementById('readBody').textContent = chosen.content;
+        document.getElementById('readListen').classList.toggle('hidden', !chosen.listenOnly);
+        document.getElementById('replyInput').value = '';
+        onReplyInput('');
+
+        document.getElementById('deskUnseal').classList.add('hidden');
+        document.getElementById('deskReadReply').classList.remove('hidden');
+      }, 880);
+    }
+
+    function onReplyInput(v) {
+      document.getElementById('replyCount').textContent = `已写 ${v.trim().length} 字`;
+    }
+
+    function sendReply() {
+      const text = document.getElementById('replyInput').value.trim();
+      if (text.length < 10) {
+        showToast('再多写几句温暖的话吧，至少 10 个字。');
+        return;
+      }
+      const target = letters.find((l) => l.id === currentDrawnId);
+      if (!target) return;
+
+      playSfx('paper');
+      const box = document.getElementById('replyBox');
+      box.classList.add('anim-reply-out');
+      setTimeout(() => {
+        const now = new Date();
+        target.status = 'replied';
+        target.reply = {
+          author: '浪矢杂货铺 · 深夜值班人',
+          repliedAt: `今天 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          isRead: false,
+          content: text
+        };
+        saveData();
+        box.classList.remove('anim-reply-out');
+        currentDrawnId = null;
+        document.getElementById('deskReadReply').classList.add('hidden');
+        document.getElementById('deskBasket').classList.remove('hidden');
+        showToast('回信已投回时光隧道，谢谢你的温柔。');
+      }, 600);
+    }
+
+    // ==================== 场景三：牛奶箱 + 破晓快进 + 方形朱红印章 ====================
+    function clickMilkbox() {
+      const target = letters.find((l) => l.isUserOwn && l.status === 'replied' && l.reply && !l.reply.isRead)
+        || letters.find((l) => l.isUserOwn && l.status === 'replied');
+      if (!target) {
+        showToast('牛奶箱里暂时还没有新回信，点击下方「快进至明早 8:00」试试吧。');
+        return;
+      }
+      openMilkAndRead(target.id);
+    }
+
+    function openMilkAndRead(id) {
+      const lid = document.getElementById('milkLid');
+      const env = document.getElementById('milkRiseEnv');
+      playSfx('chime');
+      lid.classList.remove('breath');
+      lid.classList.add('open');
+      env.classList.remove('hidden', 'anim-milk-rise');
+      void env.offsetWidth;
+      env.classList.add('anim-milk-rise');
+
+      setTimeout(() => {
+        const t = letters.find((l) => l.id === id);
+        if (t && t.reply) t.reply.isRead = true;
+        expandedMilkId = id;
+        saveData();
+        renderMilkbox();
+
+        setTimeout(() => {
+          lid.classList.remove('open');
+          env.classList.add('hidden');
+          updateIndicators();
+        }, 820);
+      }, 600);
+    }
+
+    function fastForwardDawn(id) {
+      const target = letters.find((l) => l.id === id);
+      if (!target) return;
+
+      const curtain = document.getElementById('dawnCurtain');
+      const caption = document.getElementById('dawnCaption');
+      curtain.classList.add('active');
+      setTimeout(() => { caption.style.opacity = '1'; }, 240);
+
+      setTimeout(() => {
+        toggleDayNight(true);
+        target.status = 'replied';
+        target.reply = {
+          author: '浪矢杂货铺 · 浪矢爷爷',
+          repliedAt: '次日 08:00',
+          isRead: false,
+          content: buildReply(target)
+        };
+        saveData();
+        renderMilkbox();
+
+        caption.style.opacity = '0';
+        curtain.classList.remove('active');
+        playSfx('chime');
+        showToast('天亮了，小镇已迎来晨曦，牛奶箱收到了新回信。');
+      }, 1900);
+    }
+
+    function buildReply(l) {
+      if (l.listenOnly) {
+        return `${l.author}，你好：\n\n谢谢你愿意把这些心事投进卷帘门。我认真地把你的信读了两遍，没有急着去想什么大道理，只是想安静地陪你坐一会儿。能撑到现在，你已经非常勇敢了。`;
+      }
+      const map = {
+        迷茫: `${l.author}，你好：\n\n正因为眼前是一片白纸，所以无论画什么都可以，一切都掌握在你自己手中。感到迷茫并不是走错了路，而是你在认真思考自己真正想要的人生。明天早上，先迈出哪怕很小的一步吧。`,
+        感情: `${l.author}，你好：\n\n人与人之间的相遇与告别，像季节更替一样很难事事如愿。但那些曾经真实存在过的温暖，并不会因为结局而失去意义。允许自己难过一阵子，时间会把尖锐的刺慢慢磨圆。`,
+        职场: `${l.author}，你好：\n\n工作只是生活的一部分，绝不是衡量你全部价值的标尺。下班后，试着把烦恼留在公司门口，留一点纯粹属于自己的时间，去吹吹晚风，吃一顿热乎的晚饭吧。`,
+        家庭: `${l.author}，你好：\n\n最亲近的人之间，往往因为太在乎，反而容易用笨拙的方式彼此刺痛。试着在心情平复时坦诚表达你的感受，你也有权利保护好自己的情绪。`,
+        只是想说说: `${l.author}，你好：\n\n很高兴在深夜收到你的来信。能把藏在心底的话写成文字，本身就是一种很好的释放。愿这封小小的回信，能为你带来一点点平静与暖意。`
+      };
+      return map[l.tag] || map['只是想说说'];
+    }
+
+    function renderMilkbox() {
+      const kw = (document.getElementById('codeFilter')?.value || '').trim().toUpperCase();
+      const list = letters.filter((l) => l.isUserOwn && (!kw || l.code.toUpperCase().includes(kw)));
+      const box = document.getElementById('milkList');
+
+      if (list.length === 0) {
+        box.innerHTML = `<div class="rounded-xl bg-[#241b15] border border-washi/15 p-8 text-center text-xs text-washi/55">未找到匹配的来信，去正门卷帘门投递一封新信吧。</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map((l) => {
+        const replied = l.status === 'replied' && l.reply;
+        const unread = replied && !l.reply.isRead;
+        const open = expandedMilkId === l.id || (replied && l.reply.isRead);
+
+        return `
+          <article id="mcard-${l.id}" class="rounded-xl bg-[#241b15] border ${unread ? 'border-amberLamp/70' : 'border-washi/15'} p-5 sm:p-6 shadow-xl selectable">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-washi/10 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-woodDeep text-amberGlow tracking-wider">${l.code}</span>
+                <span class="text-washi/55"># ${l.tag}</span>
+              </div>
+              <span class="text-[11px] ${replied ? (unread ? 'text-amberGlow' : 'text-emerald-300/85') : 'text-washi/50'}">
+                ${replied ? (unread ? '收到新回信' : '已查收回信') : '等待明早 08:00'}
+              </span>
+            </div>
+
+            <div class="mt-4">
+              <div class="text-[11px] text-washi/50 mb-1.5">你的来信（${escapeHtml(l.author)} · ${l.createdAt}）</div>
+              <p class="text-xs sm:text-sm text-washi/80 leading-7 whitespace-pre-line bg-woodDeep/60 rounded p-4 border border-washi/10">${escapeHtml(l.content)}</p>
+            </div>
+
+            ${
+              !replied
+                ? `<div class="mt-4 rounded bg-inkSoft/70 border border-dashed border-amberLamp/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                     <span class="text-xs text-washi/70">信件已投入卷帘门，预计次日清晨 08:00 送达牛奶箱</span>
+                     <button onclick="fastForwardDawn('${l.id}')" class="px-4 py-2 rounded bg-amberLamp text-woodDeep text-xs font-semibold tracking-wider hover:brightness-110 transition shrink-0">快进至明早 8:00</button>
+                   </div>`
+                : !open
+                ? `<button onclick="openMilkAndRead('${l.id}')" class="mt-4 w-full py-2.5 rounded bg-amberLamp text-woodDeep text-xs font-semibold tracking-widest hover:brightness-110 transition">掀开牛奶箱盖 · 取出回信</button>`
+                : `<div class="relative mt-5 rounded-lg bg-washi text-wood border border-wood/20 p-5 sm:p-6 shadow-inner">
+                     ${l.thanks && l.thanks.stamped ? `<div class="absolute top-4 right-4 w-14 h-14 rounded-sm border-2 border-vermilion text-vermilion flex items-center justify-center font-calligraphy text-lg leading-none -rotate-6 select-none ${l.thanks.just ? 'anim-stamp-drop' : ''}" style="box-shadow: inset 0 0 0 1px rgba(184,59,42,0.35);">已解忧</div>` : ''}
+                     <div class="text-xs text-vermilion font-medium mb-2">${escapeHtml(l.reply.author)} · <span class="text-wood/55 font-normal">${l.reply.repliedAt}</span></div>
+                     <p class="text-sm leading-8 whitespace-pre-line">${escapeHtml(l.reply.content)}</p>
+                     <div class="mt-5 pt-4 border-t border-wood/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                       ${l.thanks
+                         ? `<div class="bg-wood/5 px-3.5 py-2 rounded text-wood/80 flex-1"><strong class="text-vermilion">你的感谢卡：</strong>${escapeHtml(l.thanks.message)}</div>`
+                         : `<span class="text-wood/55">这封回信有温暖到你吗？</span>
+                            <button onclick="openThanks('${l.id}')" class="px-4 py-1.5 rounded border border-vermilion/50 text-vermilion hover:bg-vermilion hover:text-washi transition self-start sm:self-auto">留下一张感谢卡</button>`}
+                     </div>
+                   </div>`
+            }
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openThanks(id) {
+      currentThanksId = id;
+      document.getElementById('thanksInput').value = '';
+      const m = document.getElementById('thanksModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeThanks() {
+      const m = document.getElementById('thanksModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      currentThanksId = null;
+    }
+
+    function submitThanks() {
+      const t = letters.find((l) => l.id === currentThanksId);
+      if (!t) return;
+      const msg = document.getElementById('thanksInput').value.trim() || '谢谢你的回信，读完之后心里平静了许多。';
+      t.thanks = { message: msg, stamped: true, just: true };
+      closeThanks();
+      saveData();
+      renderMilkbox();
+      playSfx('stamp');
+
+      const card = document.getElementById(`mcard-${t.id}`);
+      if (card) {
+        card.classList.add('anim-shake');
+        setTimeout(() => card.classList.remove('anim-shake'), 260);
+      }
+      setTimeout(() => {
+        if (t.thanks) t.thanks.just = false;
+        saveData();
+      }, 600);
+      showToast('已盖上朱砂「已解忧」方印。');
+    }
+
+    // ==================== 场景四：丸光园回音壁（书页对开排版） ====================
+    function renderArchives() {
+      document.getElementById('archivePages').innerHTML = ARCHIVES.map((item, idx) => `
+        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-wood/15">
+          <!-- 左页：来信 -->
+          <div class="p-6 sm:p-8 bg-[#f7f1e5]">
+            <div class="flex items-center justify-between text-[11px] text-wood/50 mb-3">
+              <span>卷之 ${idx + 1} · 来信</span>
+              <span># ${item.tag}</span>
+            </div>
+            <h3 class="font-display text-lg tracking-wider text-wood mb-3">${item.title}</h3>
+            <p class="text-sm text-wood/80 leading-8">${item.q}</p>
+            <div class="mt-4 text-right text-xs text-wood/55">—— ${item.from}</div>
+          </div>
+          <!-- 右页：回音 -->
+          <div class="p-6 sm:p-8 bg-washi">
+            <div class="text-[11px] text-vermilion/80 tracking-widest mb-3">浪矢回音</div>
+            <p class="text-sm text-wood leading-8">${item.a}</p>
+            <div class="mt-5 flex justify-end">
+              <span class="inline-block px-2 py-0.5 border border-vermilion/50 text-vermilion font-calligraphy text-xs">浪矢印</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 工具函数 ====================
+    function copyText(str) {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-2');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-2');
+        t.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>

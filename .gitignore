@@ -1,0 +1,25 @@
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.log
+
+# 后端
+namiya-api/target/
+namiya-api/data/
+namiya-api/.env
+namiya-api/.env.local
+
+# 前端
+namiya-store/node_modules/
+namiya-store/.next/
+namiya-store/out/
+namiya-store/coverage/
+namiya-store/playwright-report/
+namiya-store/test-results/
+namiya-store/.env
+namiya-store/.env.local
+namiya-store/.env.*.local
+
+# 本地工具
+.zcode/

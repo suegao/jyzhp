@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:namiya;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  h2:
+    console:
+      enabled: false
+  flyway:
+    locations: classpath:db/migration/h2
+
+app:
+  ai:
+    enabled: true
+    mode: stub
+    delay: PT0S
+    jitter: PT0S
+    deadline: PT1H
+    poll-interval-ms: 600000
+    initial-delay-ms: 600000
+    max-attempts: 3
+  jwt:
+    secret: namiya-store-test-secret-must-be-at-least-32-bytes-long
+  refresh-token:
+    cookie-secure: false
+
+logging:
+  level:
+    com.jyzhp.namiya: WARN
